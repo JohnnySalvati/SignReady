@@ -55,28 +55,41 @@ Si AOMA cambia de IP pública, hay que actualizarla en el server block de srv-ng
 
 ### 1. srv-nginx (en la `.9`)
 
-Un server block como el de FactuMov, con el nombre que se elija (por ejemplo
-`signready.insoft.net.ar`, que tiene que apuntar a srv-nginx en el DNS):
+Va en `192.168.100.9`, con la convención de ese server: un archivo por dominio en
+`/etc/nginx/sites-available/` con su symlink en `sites-enabled/`. El dominio
+(`signready.insoft.net.ar`) tiene que apuntar a srv-nginx en el DNS **antes** del `certbot`.
+
+Igual que FactuMov, se escribe con `listen 80` y `certbot` agrega después el 443, el
+certificado y el redirect. **El allow/deny va dentro de `location /` y no en el `server`**:
+Let's Encrypt valida (y renueva cada 60 días) pidiendo `/.well-known/acme-challenge/` desde sus
+propios servidores, y un `deny all` a nivel `server` le contestaría 403.
+
+`/etc/nginx/sites-available/signready.insoft.net.ar`:
 
 ```nginx
 server {
-    listen 443 ssl;
+    listen 80;
     server_name signready.insoft.net.ar;
-    # ssl_certificate / ssl_certificate_key: igual que los otros sitios
 
-    # Solo AOMA (IP pública fija). La app no tiene login.
-    allow 190.111.232.77;
-    deny all;
-
-    client_max_body_size 500m;     # un lote entero va en un solo POST
-    proxy_read_timeout 600s;
-    proxy_send_timeout 600s;
+    # Let's Encrypt tiene que poder validar desde cualquier IP.
+    location /.well-known/acme-challenge/ {
+        allow all;
+        root /var/www/html;
+    }
 
     location / {
+        # Solo AOMA (IP pública fija). La app no tiene login.
+        allow 190.111.232.77;
+        deny all;
+
         proxy_pass http://192.168.100.16:8020;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header Host              $host;
+        proxy_set_header X-Real-IP         $remote_addr;
+        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        client_max_body_size 500m;     # un lote entero va en un solo POST
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
     }
 }
 ```
@@ -84,6 +97,9 @@ server {
 🟡 **CAMBIA CONFIGURACIÓN en srv-nginx (`.9`)**, no borra nada:
 
 ```bash
+sudo ln -s /etc/nginx/sites-available/signready.insoft.net.ar /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d signready.insoft.net.ar
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
