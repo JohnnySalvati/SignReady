@@ -6,10 +6,10 @@ Corre en la **misma VM que Balance360 y FactuMov** (`192.168.100.16`), detrás d
 | Servicio | Qué es | Puerto |
 |---|---|---|
 | `app` | FastAPI + pikepdf + pdfplumber | ninguno publicado |
-| `web` | nginx: sirve la SPA y proxea `/api` al `app` | **8002** |
+| `web` | nginx: sirve la SPA y proxea `/api` al `app` | **8020** |
 
 ```
-navegador → srv-nginx .9 :443 → VM .16 :8002 → web (nginx) → app :8000
+navegador → srv-nginx .9 :443 → VM .16 :8020 → web (nginx) → app :8000
 ```
 
 No hay base de datos ni `.env`. Los .zip se guardan en el volumen `jobs` y se borran solos a
@@ -17,12 +17,20 @@ la hora.
 
 ## Primer arranque (en la `.16`)
 
+El 8002 lo usa otra app FastAPI de la VM, por eso SignReady va en el **8020**. Antes de
+levantar, ✅ **SEGURO** (solo consulta) para confirmar que está libre (no tiene que mostrar nada):
+
+```bash
+sudo ss -ltnp | grep ':8020 '
+docker ps --format '{{.Names}}\t{{.Ports}}' | grep 8020
+```
+
 ```bash
 cd ~
 git clone https://github.com/JohnnySalvati/SignReady.git signready
 cd signready
 docker compose -f docker-compose.prod.yml up -d --build
-curl -s http://127.0.0.1:8002/api/health/     # {"status":"ok"} (el resto del sitio da 403 desde acá)
+curl -s http://127.0.0.1:8020/api/health/     # {"status":"ok"} (el resto del sitio da 403 desde acá)
 ```
 
 ## Acceso: solo web y solo desde AOMA
@@ -35,9 +43,9 @@ Son tres capas, cada una por si falla la anterior:
 
 1. **srv-nginx** (`.9`) solo deja pasar `190.111.232.77`.
 2. **El nginx del contenedor** (`frontend/nginx.conf`) repite la misma regla, y solo le cree
-   el `X-Forwarded-For` a la `.9`: si alguien llega directo al 8002, se evalúa su propia IP
+   el `X-Forwarded-For` a la `.9`: si alguien llega directo al 8020, se evalúa su propia IP
    y no la que diga el header.
-3. **Firewall en la VM** (`.16`): el 8002 solo acepta conexiones desde la `.9`.
+3. **Firewall en la VM** (`.16`): el 8020 solo acepta conexiones desde la `.9`.
 
 Consecuencia: **desde la red de InSoft tampoco se entra** (da 403). Para probar desde otro
 lado hay que sumar esa IP en las capas 1 y 2.
@@ -65,7 +73,7 @@ server {
     proxy_send_timeout 600s;
 
     location / {
-        proxy_pass http://192.168.100.16:8002;
+        proxy_pass http://192.168.100.16:8020;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
@@ -79,16 +87,16 @@ server {
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-### 3. Firewall del 8002 (en la `.16`)
+### 3. Firewall del 8020 (en la `.16`)
 
 Docker publica sus puertos saltándose `ufw`, así que la regla va en la cadena `DOCKER-USER`,
-que Docker respeta y no pisa. Se compara contra el puerto original (8002) porque esa cadena
+que Docker respeta y no pisa. Se compara contra el puerto original (8020) porque esa cadena
 ve el paquete ya traducido al 80 del contenedor.
 
 🟡 **CAMBIA CONFIGURACIÓN en la VM `.16`** (firewall), no borra datos:
 
 ```bash
-sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 8002 --ctdir ORIGINAL \
+sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 8020 --ctdir ORIGINAL \
      ! -s 192.168.100.9 -j DROP
 sudo apt-get install -y iptables-persistent    # para que sobreviva al reinicio
 sudo netfilter-persistent save
@@ -98,7 +106,7 @@ sudo netfilter-persistent save
 
 ```bash
 sudo iptables -L DOCKER-USER -n --line-numbers
-curl -s -o /dev/null -w "%{http_code}\n" http://192.168.100.16:8002/   # desde otra PC de la LAN: no conecta
+curl -s -o /dev/null -w "%{http_code}\n" http://192.168.100.16:8020/   # desde otra PC de la LAN: no conecta
 ```
 
 ## Actualizar

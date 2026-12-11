@@ -2,7 +2,8 @@
 #
 #   docker compose -f docker-compose.prod.yml up -d --build
 #
-# El 8000 es de Balance360 y el 8001 de FactuMov: SignReady publica el 8002.
+# El 8000 es de Balance360, el 8001 de FactuMov y el 8002 ya estaba tomado por otra app
+# FastAPI: SignReady publica el 8020.
 # No hay base ni .env: lo único que guarda son los .zip de la última hora.
 services:
   app:
@@ -26,7 +27,7 @@ services:
       context: ./frontend
     restart: unless-stopped
     ports:
-      - "8002:80"
+      - "8020:80"
     depends_on:
       app:
         condition: service_healthy
