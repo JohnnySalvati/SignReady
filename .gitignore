@@ -6,3 +6,9 @@ errores\*.pdf
 para procesar\*.pdf
 procesados\*.pdf
 
+node_modules
+frontend/dist
+backend/.venv
+__pycache__
+.pytest_cache
+.ruff_cache

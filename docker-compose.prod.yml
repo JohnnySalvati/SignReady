@@ -1,0 +1,35 @@
+# Producción en la VM de Balance360 y FactuMov (192.168.100.16), detrás de srv-nginx (.9).
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# El 8000 es de Balance360 y el 8001 de FactuMov: SignReady publica el 8002.
+# No hay base ni .env: lo único que guarda son los .zip de la última hora.
+services:
+  app:
+    build:
+      context: ./backend
+    restart: unless-stopped
+    volumes:
+      - jobs:/var/lib/signready
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/', timeout=3)
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    ports:
+      - "8002:80"
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  jobs:
