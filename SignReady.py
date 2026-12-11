@@ -3,8 +3,15 @@ import pdfplumber
 import re
 import os
 import shutil
+import sys
 import tkinter as tk
 from tkinter import ttk
+
+def app_dir():
+    """Carpeta donde está el .exe (PyInstaller) o este script."""
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(sys.executable)
+    return os.path.dirname(os.path.abspath(__file__))
 
 def empty_folder(folder_path):
     """Empty the folder by deleting all its contents."""
@@ -129,8 +136,10 @@ def start_processing():
     #  * * * * * * * * * * * * * * * *
     #
     #
-    root_path = "G:\Mi unidad\Capacitacion\InSoft\AOMAOSAM\SignReady" # NEED  TO BE CHANGED DEPENDING ON ENVIRONMENT
-    #root_path = "s:\Contaduria\InSoft\SignReady"
+    # La carpeta de trabajo es la del .exe (o la del script cuando se corre con Python), así el
+    # mismo ejecutable sirve en cualquier unidad de red sin recompilar. Se puede forzar otra
+    # con la variable de entorno SIGNREADY_ROOT.
+    root_path = os.environ.get("SIGNREADY_ROOT") or app_dir()
 
     input_folder = os.path.join(root_path, "para procesar")
     input_subfolders = [item for item in os.listdir(input_folder) if os.path.isdir(os.path.join(input_folder, item))] # fill input_subfolders list
