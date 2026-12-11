@@ -47,8 +47,9 @@ Son tres capas, cada una por si falla la anterior:
    y no la que diga el header.
 3. **Firewall en la VM** (`.16`): el 8020 solo acepta conexiones desde la `.9`.
 
-Consecuencia: **desde la red de InSoft tampoco se entra** (da 403). Para probar desde otro
-lado hay que sumar esa IP en las capas 1 y 2.
+Desde la red interna el cliente no llega con la IP pública sino con la privada, así que
+también se permiten `192.168.100.0/24` (la LAN de los servidores, donde están las PCs de AOMA)
+y `192.168.5.0/24` (la red de InSoft). Para sumar otra red hay que agregarla en las capas 1 y 2.
 
 Si AOMA cambia de IP pública, hay que actualizarla en el server block de srv-nginx y en
 `frontend/nginx.conf` (y redeployar).
@@ -79,7 +80,10 @@ server {
 
     location / {
         # Solo AOMA (IP pública fija). La app no tiene login.
-        allow 190.111.232.77;
+        # Solo AOMA y la red interna. La app no tiene login.
+        allow 190.111.232.77;   # AOMA desde internet
+        allow 192.168.100.0/24; # LAN de los servidores y AOMA
+        allow 192.168.5.0/24;   # red de InSoft
         deny all;
 
         proxy_pass http://192.168.100.16:8020;
