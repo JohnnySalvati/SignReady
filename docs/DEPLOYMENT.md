@@ -22,10 +22,30 @@ cd ~
 git clone https://github.com/JohnnySalvati/SignReady.git signready
 cd signready
 docker compose -f docker-compose.prod.yml up -d --build
-curl -s http://127.0.0.1:8002/api/health/     # {"status":"ok"}
+curl -s http://127.0.0.1:8002/api/health/     # {"status":"ok"} (el resto del sitio da 403 desde acá)
 ```
 
-## srv-nginx (en la `.9`)
+## Acceso: solo web y solo desde AOMA
+
+La app **no tiene login**, así que se limita por IP: solo entra la IP pública fija de AOMA,
+**`190.111.232.77`**. Las PCs de AOMA tienen IP dinámica dentro de su red, pero todas salen a
+internet por esa misma IP, que es la que ve srv-nginx. Cualquier otro origen recibe un 403.
+
+Son tres capas, cada una por si falla la anterior:
+
+1. **srv-nginx** (`.9`) solo deja pasar `190.111.232.77`.
+2. **El nginx del contenedor** (`frontend/nginx.conf`) repite la misma regla, y solo le cree
+   el `X-Forwarded-For` a la `.9`: si alguien llega directo al 8002, se evalúa su propia IP
+   y no la que diga el header.
+3. **Firewall en la VM** (`.16`): el 8002 solo acepta conexiones desde la `.9`.
+
+Consecuencia: **desde la red de InSoft tampoco se entra** (da 403). Para probar desde otro
+lado hay que sumar esa IP en las capas 1 y 2.
+
+Si AOMA cambia de IP pública, hay que actualizarla en el server block de srv-nginx y en
+`frontend/nginx.conf` (y redeployar).
+
+### 1. srv-nginx (en la `.9`)
 
 Un server block como el de FactuMov, con el nombre que se elija (por ejemplo
 `signready.insoft.net.ar`, que tiene que apuntar a srv-nginx en el DNS):
@@ -35,6 +55,10 @@ server {
     listen 443 ssl;
     server_name signready.insoft.net.ar;
     # ssl_certificate / ssl_certificate_key: igual que los otros sitios
+
+    # Solo AOMA (IP pública fija). La app no tiene login.
+    allow 190.111.232.77;
+    deny all;
 
     client_max_body_size 500m;     # un lote entero va en un solo POST
     proxy_read_timeout 600s;
@@ -49,8 +73,33 @@ server {
 }
 ```
 
-La app **no tiene login**. Si el sitio queda accesible desde internet, conviene limitarlo en
-este server block (`allow` con la IP de la oficina + `deny all`, o `auth_basic`).
+🟡 **CAMBIA CONFIGURACIÓN en srv-nginx (`.9`)**, no borra nada:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### 3. Firewall del 8002 (en la `.16`)
+
+Docker publica sus puertos saltándose `ufw`, así que la regla va en la cadena `DOCKER-USER`,
+que Docker respeta y no pisa. Se compara contra el puerto original (8002) porque esa cadena
+ve el paquete ya traducido al 80 del contenedor.
+
+🟡 **CAMBIA CONFIGURACIÓN en la VM `.16`** (firewall), no borra datos:
+
+```bash
+sudo iptables -I DOCKER-USER -p tcp -m conntrack --ctorigdstport 8002 --ctdir ORIGINAL \
+     ! -s 192.168.100.9 -j DROP
+sudo apt-get install -y iptables-persistent    # para que sobreviva al reinicio
+sudo netfilter-persistent save
+```
+
+✅ **SEGURO** (solo consulta), para verificar:
+
+```bash
+sudo iptables -L DOCKER-USER -n --line-numbers
+curl -s -o /dev/null -w "%{http_code}\n" http://192.168.100.16:8002/   # desde otra PC de la LAN: no conecta
+```
 
 ## Actualizar
 
