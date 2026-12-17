@@ -30,7 +30,8 @@ body { margin: 0; }
   gap: 20px;
 }
 
-h1 { margin: 0; color: var(--accent); }
+h1 { margin: 0; color: var(--accent); display: flex; align-items: center; gap: 0.5rem; }
+h1 .logo { width: 1.4em; height: 1.4em; }
 h2 { font-size: 1rem; margin: 20px 0 8px; }
 .muted { color: var(--muted); }
 .small { font-size: 0.875rem; }

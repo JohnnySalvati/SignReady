@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>SignReady</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22a052"/>
+      <stop offset="1" stop-color="#15803d"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Factura -->
+  <path d="M146 96h160l80 80v224a20 20 0 0 1-20 20H146a20 20 0 0 1-20-20V116a20 20 0 0 1 20-20z" fill="#ffffff"/>
+  <path d="M306 96v60a20 20 0 0 0 20 20h60z" fill="#bfe6cc"/>
+  <rect x="166" y="150" width="104" height="20" rx="10" fill="#b8c4cf"/>
+  <rect x="166" y="194" width="150" height="20" rx="10" fill="#b8c4cf"/>
+  <!-- Tilde: lista para firmar -->
+  <circle cx="340" cy="356" r="96" fill="#15803d"/>
+  <circle cx="340" cy="356" r="80" fill="#ffffff"/>
+  <path d="M298 358l30 30 56-60" fill="none" stroke="#15803d" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

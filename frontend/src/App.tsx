@@ -51,7 +51,10 @@ export default function App() {
   return (
     <div className="page">
       <header>
-        <h1>SignReady</h1>
+        <h1>
+          <img src="/icon.svg" alt="" className="logo" />
+          SignReady
+        </h1>
         <p className="muted">Desencripta las facturas y las renombra como CUIT_COD_PV_NRO.pdf</p>
       </header>
 
